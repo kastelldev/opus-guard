@@ -30,14 +30,19 @@ Claude Code subagents inherit Opus by default. A web search costs 47K tokens on 
 bash <(curl -fsSL https://raw.githubusercontent.com/kastelldev/opus-guard/main/install.sh)
 ```
 
-**Or clone first and inspect:**
+**Or clone first and inspect (recommended):**
+
+> We recommend reviewing the files before installing. The installer modifies your `~/.claude/settings.json` and creates files in `~/.claude/agents/` and `~/.claude/hooks/`. Everything is open — check exactly what will be installed.
 
 ```bash
 git clone https://github.com/kastelldev/opus-guard.git
 cd opus-guard
-# Review the files, then:
+# Review the files — especially install.sh and hooks/agent-model-guard.js
+# Then install:
 bash install.sh
 ```
+
+The installer **never overwrites** existing files — if you already have custom agent overrides, they are preserved. Your `settings.json` is **backed up** before any changes.
 
 Then restart Claude Code.
 
