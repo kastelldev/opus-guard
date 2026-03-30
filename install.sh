@@ -57,14 +57,19 @@ else
   AGENT_SRC="$SCRIPT_DIR/agents"
 fi
 
+SKIPPED=0
 for agent in "${AGENTS[@]}"; do
   if [ -f "$AGENTS_DIR/$agent" ]; then
-    warn "Agent already exists, skipping: $agent"
+    warn "Agent already exists, skipping: $agent (your custom version is preserved)"
+    SKIPPED=$((SKIPPED + 1))
   else
     cp "$AGENT_SRC/$agent" "$AGENTS_DIR/$agent"
     info "Installed agent: $agent"
   fi
 done
+if [ "$SKIPPED" -gt 0 ]; then
+  echo "  Tip: Review skipped agents at $AGENTS_DIR/ to ensure model is set to sonnet."
+fi
 
 # --- Step 3: Copy hook file (skip if exists) ---
 if [ "${CURL_MODE:-false}" = true ]; then
@@ -114,45 +119,41 @@ else
 
   # Check if node is available for JSON merge
   if command -v node &>/dev/null; then
-    node -e "
-      const fs = require('fs');
-      const settings = JSON.parse(fs.readFileSync('$SETTINGS_FILE', 'utf8'));
+    SETTINGS_PATH="$SETTINGS_FILE" node -e '
+      const fs = require("fs");
+      const settingsPath = process.env.SETTINGS_PATH;
+      const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
 
       if (!settings.hooks) settings.hooks = {};
       if (!settings.hooks.PreToolUse) settings.hooks.PreToolUse = [];
 
-      const matchers = ['Agent', 'WebFetch', 'WebSearch'];
-      const hookCmd = 'node ~/.claude/hooks/agent-model-guard.js';
+      const matchers = ["Agent", "WebFetch", "WebSearch"];
+      const hookCmd = "node ~/.claude/hooks/agent-model-guard.js";
       let added = 0;
 
       for (const matcher of matchers) {
         const exists = settings.hooks.PreToolUse.some(entry =>
           entry.matcher === matcher &&
-          entry.hooks?.some(h => h.command?.includes('agent-model-guard'))
+          entry.hooks?.some(h => h.command?.includes("agent-model-guard"))
         );
         if (!exists) {
           settings.hooks.PreToolUse.push({
             matcher,
-            hooks: [{ type: 'command', command: hookCmd }]
+            hooks: [{ type: "command", command: hookCmd }]
           });
           added++;
         }
       }
 
-      fs.writeFileSync('$SETTINGS_FILE', JSON.stringify(settings, null, 2) + '\n');
-      if (added > 0) {
-        process.stdout.write('added:' + added);
-      } else {
-        process.stdout.write('already_configured');
-      }
-    " 2>/dev/null | while read -r result; do
-      if [ "$result" = "already_configured" ]; then
-        warn "Hook matchers already in settings.json, no changes made"
-      else
-        count="${result#added:}"
-        info "Added $count hook matcher(s) to settings.json"
-      fi
-    done
+      fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+      console.log(added > 0 ? "added:" + added : "already_configured");
+    ' 2>/dev/null
+    MERGE_RESULT=$?
+    if [ $MERGE_RESULT -eq 0 ]; then
+      info "Settings.json matchers merged successfully"
+    else
+      error "Failed to merge settings.json — please add matchers manually"
+    fi
   else
     error "Node.js not found — cannot merge settings.json automatically."
     echo "  Please add the following matchers manually to ~/.claude/settings.json"
