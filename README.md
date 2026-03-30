@@ -97,6 +97,12 @@ Detection: `data.agent_type` field exists only in subagent context. Main session
 
 **Bypass:** `export SKIP_RESEARCH_GUARD=1` in terminal before starting Claude Code.
 
+## Important: What Changes
+
+- **`general-purpose` becomes read-only.** The built-in `general-purpose` agent can write files. Our override removes Write/Edit tools and moves code writing to a new `coder` agent. If your workflow relies on `general-purpose` writing files, Claude will automatically use `coder` instead — but be aware of this change.
+- **`coder` is a new agent.** It doesn't exist in stock Claude Code. After installing, Claude uses it for code writing subagent tasks. It runs on Opus for quality.
+- **Opus users only.** This optimization assumes you're running Opus as your main model. If you're on Sonnet, this tool has no effect (everything is already Sonnet).
+
 ## Compatibility
 
 - **Windows:** Uses `process.stdin` event-based reading (not `/dev/stdin`)
